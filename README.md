@@ -65,7 +65,8 @@ go get github.com/oduvan/simgit-delivery-go@latest
 
 **The same line brings an old library up to date.** The tag of a release, such as `v0.3.0`, begins with the version of
 the player API that it was made for. When your library has become too old for the game, the game says so by
-itself: a call of a program outside gets a `*delivery.Error` with the code `tool_too_old`.
+itself: a call of a program outside gets a `*delivery.Error` with the code `tool_too_old`. That request did nothing. When
+the answer to an earlier try of the same command got lost, the error says that nobody knows whether the game did it.
 
 ## A program outside of the game
 

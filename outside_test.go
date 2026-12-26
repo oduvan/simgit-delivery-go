@@ -336,10 +336,34 @@ func TestALibraryThatDoesNotFit(t *testing.T) {
 			t.Errorf("%d requests went out", len(came))
 		}
 		for _, one := range came {
-			if want := fmt.Sprintf("go %d %d", deliveryapi.APIVersion, deliveryapi.APIOldest); one.tool != want {
+			if want := fmt.Sprintf("go %d", deliveryapi.APIVersion); one.tool != want {
 				t.Errorf("%s says %q, not %q", one.line, one.tool, want)
 			}
 		}
+	}
+}
+
+// TestANoAfterALostAnswer: the answer of a command got lost, and then the game is a newer one, or the key is not
+// valid any more. What became of the command is not known. Any other no is the answer to the command itself.
+func TestANoAfterALostAnswer(t *testing.T) {
+	a, city := connected(t)
+	const unknown = "Whether the game did it all the same is not known"
+	for _, c := range []struct {
+		status      int
+		error, code string
+		known       bool
+	}{{400, "update the library", "tool_too_old", false}, {403, "this key is no longer valid", "", false}, {409, "there is no program to start", "no_program", true}} {
+		no := says(c.status, `{"error":"`+c.error+`","code":"`+c.code+`"}`)
+		a.will(hangsUp, no, says(429, `{"error":"too many"}`), no)
+		for _, known := range []bool{c.known, true} {
+			if e := wrong(t, delivery.Try(func() { city.RestartCode() }), c.error); e.Code != c.code || strings.HasSuffix(e.Text, unknown) == known {
+				t.Errorf("the code is %q, and it says %q", e.Code, e.Text)
+			}
+		}
+	}
+	a.will(hangsUp, says(400, `{"error":"update the library","code":"tool_too_old"}`))
+	if e := wrong(t, delivery.Try(func() { city.Tick() }), "update the library"); strings.Contains(e.Text, unknown) {
+		t.Errorf("a question does nothing, and it says %q", e.Text) // so nothing is unknown
 	}
 }
 

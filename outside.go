@@ -112,7 +112,7 @@ func outsideWith(city string, p patience) (*OutsideCity, error) {
 	}
 	way := &outside{server: s, path: "/api/cities/" + city}
 	// Anybody may look at a city, and only a company can play. This question goes out once: when the server is not there, the player wants to know it now.
-	if err := s.once(http.MethodGet, way.path+"/data/me", nil, "", new(json.RawMessage)); err != nil {
+	if err := s.once(http.MethodGet, way.path+"/data/me", nil, "", new(json.RawMessage), false); err != nil {
 		return nil, plain(err)
 	}
 	return &OutsideCity{TheCity: TheCity{way}, OutsideCalls: OutsideCalls{way}, Me: MyCompany{way}, Memory: CompanyMemory{way}, way: way}, nil
@@ -247,7 +247,7 @@ func storedFor(address string) (stored, error) {
 // named finds one of the player's cities by its name, as the CLI compares names.
 func (s *server) named(name string) (string, error) {
 	var all []CityEntry
-	if err := s.once(http.MethodGet, "/api/cities", nil, "", &all); err != nil {
+	if err := s.once(http.MethodGet, "/api/cities", nil, "", &all, false); err != nil {
 		return "", plain(err)
 	}
 	var found []string
@@ -310,7 +310,7 @@ func (s *server) ask(method, path string, body map[string]any, into any) {
 	}
 	perhaps := false
 	for pause := s.pause; ; pause = min(2*pause, s.longest) {
-		err := s.once(method, path, text, sender, into)
+		err := s.once(method, path, text, sender, into, perhaps)
 		if err == nil {
 			return
 		}
@@ -325,7 +325,7 @@ func (s *server) ask(method, path string, body map[string]any, into any) {
 		if waited := wall().Sub(begun); waited < 0 || waited+pause > s.again {
 			why := none.why
 			if method == http.MethodPost && perhaps {
-				why += ". Whether the game did it all the same is not known"
+				why += unknown
 			}
 			panic(&Error{Text: why})
 		}
@@ -336,8 +336,11 @@ func (s *server) ask(method, path string, body map[string]any, into any) {
 // wall is the time on the clock on the wall. Go's other clock stands still while a laptop sleeps.
 func wall() time.Time { return time.Now().Round(0) }
 
-// once sends a request one time. Its error is a *noAnswer or an *Error.
-func (s *server) once(method, path string, body []byte, sender string, into any) error {
+const unknown = ". Whether the game did it all the same is not known"
+
+// once sends a request one time. perhaps says that the game may have got it before. Its error is a *noAnswer or
+// an *Error.
+func (s *server) once(method, path string, body []byte, sender string, into any, perhaps bool) error {
 	var out atomic.Bool // something was sent, so that the server may have read it
 	ctx := httptrace.WithClientTrace(context.Background(), &httptrace.ClientTrace{WroteHeaders: func() { out.Store(true) }})
 	req, err := http.NewRequestWithContext(ctx, method, s.address+path, bytes.NewReader(body))
@@ -347,7 +350,7 @@ func (s *server) once(method, path string, body []byte, sender string, into any)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "delivery-go")
 	// The game reads from it whether this library and it still fit together.
-	req.Header.Set("Delivery-Tool", fmt.Sprintf("go %d %d", deliveryapi.APIVersion, deliveryapi.APIOldest))
+	req.Header.Set("Delivery-Tool", fmt.Sprintf("go %d", deliveryapi.APIVersion))
 	if s.key != "" {
 		req.Header.Set("Authorization", "Bearer "+s.key)
 	}
@@ -390,6 +393,12 @@ func (s *server) once(method, path string, body []byte, sender string, into any)
 		return &noAnswer{said.Error, resp.StatusCode >= 500}
 	case s.key == "" && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden):
 		said.Error = "there is no access key for " + s.address + ". Make one there in Settings, and type: delivery login"
+	}
+	early := resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden || said.Code == deliveryapi.CodeToolTooOld || said.Code == deliveryapi.CodeToolTooNew
+	if early && perhaps && method == http.MethodPost {
+		// The game says this before it looks at the sender's id. So it does not tell what became of the
+		// first try, whose answer got lost.
+		said.Error += unknown
 	}
 	return &Error{Text: said.Error, Code: said.Code}
 }
