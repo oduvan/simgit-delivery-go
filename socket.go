@@ -84,10 +84,17 @@ func (l *line) receive() (m message, came bool, err error) {
 	return m, true, nil
 }
 
-// handler is the function for one event.
-type handler struct {
-	limit  *int64
-	handle func(json.RawMessage) error
+// wanted is an event that the program asked for. A limit is 1 or more, and 0 means that the event has none.
+type wanted struct {
+	event string
+	limit int64
+}
+
+func (w wanted) String() string {
+	if w.limit == 0 {
+		return w.event
+	}
+	return fmt.Sprintf("%s with the limit %d", w.event, w.limit)
 }
 
 // program is the way to the game from the inside: the handlers, the line, what came over it and was
@@ -113,8 +120,8 @@ type program struct {
 	kept     kept // only the goroutine with that number touches it, and run between two handlers
 
 	mu       sync.Mutex
-	handlers map[string]handler
-	order    []string // the events, as the program named them
+	handlers map[wanted]func(json.RawMessage) error
+	order    []wanted // as the program named them
 	running  bool     // Run was called
 
 	// What came and was not taken yet. The goroutine that hands out the events and one that asks may wait
@@ -129,7 +136,7 @@ type program struct {
 func newProgram(address string) *program {
 	random := make([]byte, 6)
 	_, _ = rand.Read(random) // it never fails
-	p := &program{address: address, errors: os.Stderr, exit: os.Exit, id: hex.EncodeToString(random), handlers: map[string]handler{}}
+	p := &program{address: address, errors: os.Stderr, exit: os.Exit, id: hex.EncodeToString(random), handlers: map[wanted]func(json.RawMessage) error{}}
 	p.came = sync.NewCond(&p.mu)
 	return p
 }
@@ -175,6 +182,9 @@ func (p *program) stop(why string) {
 	p.exit(1)
 }
 
+// theReady is the id of the message ready. It is answered only when something is wrong with it.
+const theReady = "ready"
+
 // take waits for the next event or the next answer. A message of the other kind that comes meanwhile is
 // kept for the one who wants it. Without a message the game is over.
 func (p *program) take(from *[]message) (message, bool) {
@@ -199,6 +209,11 @@ func (p *program) take(from *[]message) (message, bool) {
 		m, came, err := p.line.receive()
 		if err != nil {
 			p.stop(err.Error())
+		}
+		if m.Type == "answer" && text(m.ID) == theReady {
+			why, ends := "the game does not start this program: "+text(m.Error), true
+			p.line.send(deliveryapi.SocketMessage{Type: "error", Error: &why, Ends: &ends}) // so the player reads it, too
+			p.stop(why)
 		}
 		p.mu.Lock()
 		p.reading = false
@@ -328,36 +343,46 @@ func (p *program) subscribe(event string, limit *int, handle func(json.RawMessag
 	if handle == nil {
 		panic(&Error{Text: fmt.Sprintf("a handler for the event %s has to be a function, and this one is nil", event)})
 	}
-	h := handler{handle: handle}
+	w := wanted{event: event}
 	if limit != nil {
-		x := int64(*limit)
-		h.limit = &x
+		if *limit < 1 {
+			panic(&Error{Text: fmt.Sprintf("the limit of the event %s has to be 1 or more, because it comes when a car has less", event)})
+		}
+		w.limit = int64(*limit)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, there := p.handlers[event]; !there {
-		if p.running {
-			panic(&Error{Text: fmt.Sprintf("a handler for the event %s has to be there before delivery.Run is called", event)})
-		}
-		p.order = append(p.order, event)
+	_, there := p.handlers[w]
+	switch {
+	case there && !p.running:
+		panic(&Error{Text: fmt.Sprintf("there are two handlers for the event %s. Only one function gets it, so let it do both", w)})
+	case !there && p.running:
+		panic(&Error{Text: fmt.Sprintf("a handler for the event %s has to be there before delivery.Run is called", w)})
+	case !there:
+		p.order = append(p.order, w)
 	}
-	p.handlers[event] = h
+	p.handlers[w] = handle
 }
 
 func (p *program) run() {
 	p.mu.Lock()
 	again := p.running
 	p.running = true
-	var wanted []deliveryapi.Subscription
-	for _, name := range p.order {
-		wanted = append(wanted, deliveryapi.Subscription{Name: name, Limit: p.handlers[name].limit})
+	var events []deliveryapi.Subscription
+	for _, w := range p.order {
+		s := deliveryapi.Subscription{Name: w.event}
+		if w.limit != 0 {
+			s.Limit = &w.limit
+		}
+		events = append(events, s)
 	}
 	p.mu.Unlock()
 	if again {
 		panic(&Error{Text: "delivery.Run was called a second time. It is the last line of main"})
 	}
 	p.connect()
-	if p.line.send(deliveryapi.SocketMessage{Type: "ready", Events: wanted}) {
+	id := theReady
+	if p.line.send(deliveryapi.SocketMessage{Type: "ready", ID: &id, Events: events}) {
 		for {
 			m, came := p.take(&p.events)
 			if !came || !p.handle(m) {
@@ -373,11 +398,12 @@ func (p *program) run() {
 // program.
 func (p *program) handle(m message) bool {
 	var named struct {
-		Name string `json:"name"`
+		Name  string `json:"name"`
+		Limit int64  `json:"x"`
 	}
 	_ = json.Unmarshal(m.Event, &named) // without a name there is no handler
 	p.mu.Lock()
-	h, there := p.handlers[named.Name]
+	h, there := p.handlers[wanted{named.Name, named.Limit}]
 	p.mu.Unlock()
 	if there {
 		p.kept = kept{}
@@ -391,7 +417,7 @@ func (p *program) handle(m message) bool {
 				}
 			}()
 			p.handling.Store(goroutine())
-			if err := h.handle(m.Event); err != nil {
+			if err := h(m.Event); err != nil {
 				panic(&Error{Text: fmt.Sprintf("the event %s cannot be read: %v", named.Name, err)})
 			}
 		}()

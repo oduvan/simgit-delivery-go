@@ -231,9 +231,59 @@ func TestReadyNamesTheEventsOfTheHandlers(t *testing.T) {
 	both(t, func(t *testing.T, w *world) {
 		w.On.FuelBelow(20, func(delivery.FuelBelowEvent) {})
 		w.On.Idle(func(delivery.IdleEvent) {})
-		w.On.FuelBelow(30, func(delivery.FuelBelowEvent) {}) // takes the place of the first
-		w.start(object{"name": "fuel_below", "limit": 30}, object{"name": "idle"})
+		w.On.FuelBelow(30, func(delivery.FuelBelowEvent) {})
+		w.start(object{"name": "fuel_below", "limit": 20}, object{"name": "idle"}, object{"name": "fuel_below", "limit": 30})
 		w.ends()
+	})
+}
+
+func TestSeveralLimitsForOneEvent(t *testing.T) {
+	w := newWorld(t, "unix")
+	var got []string
+	w.On.FuelBelow(20000, func(e delivery.FuelBelowEvent) { got = append(got, fmt.Sprint("low ", e.Fuel)) })
+	w.On.FuelBelow(5000, func(e delivery.FuelBelowEvent) { got = append(got, fmt.Sprint("very low ", e.Fuel)) })
+	w.start()
+	w.event(1, "fuel_below", object{"x": 20000, "car": "1", "fuel": 19000})
+	w.gets(object{"type": "done", "number": 1})
+	w.event(2, "fuel_below", object{"x": 5000, "car": "1", "fuel": 4000})
+	w.gets(object{"type": "done", "number": 2})
+	w.ends()
+	if want := []string{"low 19000", "very low 4000"}; !slices.Equal(got, want) {
+		t.Errorf("it got %v", got)
+	}
+}
+
+func TestAHandlerThatWouldNeverBeCalled(t *testing.T) {
+	w := newWorld(t, "unix")
+	w.On.Idle(func(delivery.IdleEvent) {})
+	w.On.FuelBelow(5, func(delivery.FuelBelowEvent) {})
+	for want, register := range map[string]func(){
+		"there are two handlers for the event idle. Only":                         func() { w.On.Idle(func(delivery.IdleEvent) {}) },
+		"there are two handlers for the event fuel_below with the limit 5. Only":  func() { w.On.FuelBelow(5, func(delivery.FuelBelowEvent) {}) },
+		"the limit of the event fuel_below has to be 1 or more, because it comes": func() { w.On.FuelBelow(0, func(delivery.FuelBelowEvent) {}) },
+		"the limit of the event service_below has to be 1 or more":                func() { w.On.ServiceBelow(-5, func(delivery.ServiceBelowEvent) {}) },
+	} {
+		if err := delivery.Try(register); err == nil || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("it says %v and not %q", err, want)
+		}
+	}
+	w.start(object{"name": "idle"}, object{"name": "fuel_below", "limit": 5})
+	w.ends()
+}
+
+func TestTheGameDoesNotTakeTheEvents(t *testing.T) {
+	both(t, func(t *testing.T, w *world) {
+		w.On.Idle(func(delivery.IdleEvent) {})
+		go w.Run()
+		w.accept()
+		w.answer(w.gets(object{"type": "ready"}), object{"error": "a program can ask for 100 events"})
+		w.gets(object{"type": "error", "ends": true, "error": "the game does not start this program: a program can ask for 100 events"})
+		if status := soon(t, w.exits, "it does not end"); status != 1 {
+			t.Errorf("it ends with %d", status)
+		}
+		if got := w.printed.String(); got != "the game does not start this program: a program can ask for 100 events\n" {
+			t.Errorf("it prints %q", got)
+		}
 	})
 }
 
