@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"runtime/debug"
 	"strings"
 
 	"github.com/oduvan/simgit-delivery-go/internal/deliveryapi"
@@ -45,6 +46,17 @@ var (
 )
 
 var inside = newProgram(os.Getenv("DELIVERY_SOCKET"))
+
+// deepest is how many bytes the calls of one goroutine may use.
+const deepest = 32 << 20
+
+// A function that calls itself without an end would take all the memory that a program may have. Then the system
+// ends the program, and nobody knows where it went wrong. With a limit Go ends it, and prints the line.
+func init() {
+	if inside.address != "" {
+		debug.SetMaxStack(deepest)
+	}
+}
 
 // Run hands the events to the handlers until the game ends the program. It is the last line of main.
 func Run() { inside.run() }

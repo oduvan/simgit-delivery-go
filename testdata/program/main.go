@@ -74,5 +74,9 @@ func handle(why string, car delivery.Car) {
 	case "goroutine":
 		go plan.Fail(errors.New("nobody catches it"))
 		select {}
+	case "deep":
+		fmt.Println(deep(0))
 	}
 }
+
+func deep(n int) int { return deep(n+1) + 1 }

@@ -122,6 +122,20 @@ func TestWhereAProgramFails(t *testing.T) {
 	}
 }
 
+// TestCallsWithoutAnEnd end the program with the line, long before the memory of a code container is used up.
+func TestCallsWithoutAnEnd(t *testing.T) {
+	r := begin(t, build(t), "")
+	r.gets(object{"type": "ready"})
+	r.event(1, "idle", object{"car": "1", "why": "deep"})
+	r.answer(r.gets(object{"type": "read"}), twoCars)
+	if err := soon(t, r.ended, "the program goes on"); err == nil || err.Error() != "exit status 2" {
+		t.Errorf("it ends with %v", err)
+	}
+	if text := r.err.String(); !strings.Contains(text, "goroutine stack exceeds 33554432-byte limit") || !strings.Contains(text, "fatal error: stack overflow") || !strings.Contains(text, "main.go:") {
+		t.Errorf("it prints %.2000s", text)
+	}
+}
+
 // TestAProgramEndsWithItsGame, wherever it is.
 func TestAProgramEndsWithItsGame(t *testing.T) {
 	program := build(t)
