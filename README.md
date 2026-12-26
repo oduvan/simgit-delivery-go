@@ -43,13 +43,41 @@ Go. The game starts it again.
 On the game's server your program runs in a code container, and the game supplies this library
 itself. You add it to your `go.mod` so that your editor knows the names.
 
+## A program outside of the game
+
+You do not have to upload your program. It can run on your own machine and control your company in a
+live city from there, with the access key that `delivery login` stored, or the one in `DELIVERY_KEY`.
+It can do the same, with one difference: no event is sent to it. It asks what changed.
+
+```go
+city, err := delivery.Outside("riverton")
+if err != nil {
+	log.Fatal(err)
+}
+for tick := city.Tick(); ; {
+	changed := city.Changes(tick) // waits a moment when nothing changed
+	for _, event := range changed.Events {
+		if event.Name == "idle" {
+			car, _ := city.Me.Car(event.Car)
+			car.GoTo("12", delivery.Reason("the nearest storage"))
+		}
+	}
+	tick = changed.Tick
+}
+```
+
+`city.Me`, `city.Map()`, `city.Memory` and a car's commands have the names they have inside. Nothing
+that is read is kept: every read asks the game. When the server is away for a moment, the library asks
+again for a minute, and a command is never done twice.
+
 ## How it is made
 
 - `api.go` and `internal/deliveryapi/api.go` hold every name and shape of the player API. They are
   **generated** from the game's API description and written here by the game's release step. Never
   edit them by hand.
 - The rest is the core, written by hand: `delivery.go` is what a program uses, `socket.go` the
-  connection to the game and the handing out of events, `failure.go` what is said about an error. It
+  connection to the game and the handing out of events, `failure.go` what is said about an error,
+  `outside.go` the way to the game over HTTPS. It
   holds no name of an event or a command, so a new command in the game needs no change here.
 
 It needs Go 1.24 or newer, and nothing but Go's standard library.

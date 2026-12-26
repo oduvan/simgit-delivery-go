@@ -1,6 +1,9 @@
 package delivery
 
-import "io"
+import (
+	"io"
+	"time"
+)
 
 // Inside is a program of its own for a test, with what a player uses.
 type Inside struct {
@@ -21,3 +24,8 @@ func (i *Inside) Run()                       { i.p.run() }
 func (i *Inside) Log(values ...any)          { logTo(i.p, values) }
 func (i *Inside) Cities() []CityEntry        { return citiesOf(i.p) }
 func (i *Inside) Read(name string, into any) { i.p.read(name, into) }
+
+// OutsideQuick is Outside, with pauses that a test can wait for.
+func OutsideQuick(city string, again time.Duration) (*OutsideCity, error) {
+	return outsideWith(city, patience{timeout: 10 * time.Second, again: again, pause: time.Millisecond, longest: 20 * time.Millisecond})
+}
