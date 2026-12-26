@@ -325,6 +325,9 @@ func (p *program) command(name string, params map[string]any) Answer {
 
 func (p *program) subscribe(event string, limit *int, handle func(json.RawMessage) error) {
 	learn(stack(1))
+	if handle == nil {
+		panic(&Error{Text: fmt.Sprintf("a handler for the event %s has to be a function, and this one is nil", event)})
+	}
 	h := handler{handle: handle}
 	if limit != nil {
 		x := int64(*limit)

@@ -303,6 +303,15 @@ func TestAHandlerIsRegisteredBeforeRun(t *testing.T) {
 	}
 }
 
+func TestAHandlerThatIsNone(t *testing.T) {
+	w := newWorld(t, "unix")
+	for event, register := range map[string]func(){"idle": func() { w.On.Idle(nil) }, "fuel_below": func() { w.On.FuelBelow(5, nil) }} {
+		if err := delivery.Try(register); err == nil || !strings.Contains(err.Error(), "a handler for the event "+event+" has to be a function") {
+			t.Errorf("%s: it says %v", event, err)
+		}
+	}
+}
+
 // ---------------------------------------------------------------- reading
 
 func TestReadsAreKeptWithinOneHandler(t *testing.T) {
@@ -425,6 +434,24 @@ func TestACommandCarriesItsReasonItsFileAndItsLine(t *testing.T) {
 		if answers[1] != (delivery.Answer{Code: delivery.CodeWrongPlace}) || !answers[1].Refused() {
 			t.Errorf("the second answer is %+v", answers[1])
 		}
+	})
+}
+
+// TestACarThatIsNotThere: who does not ask whether there is one gets the answer of the game, and no crash.
+func TestACarThatIsNotThere(t *testing.T) {
+	both(t, func(t *testing.T, w *world) {
+		w.On.Idle(func(delivery.IdleEvent) {
+			car, _ := w.Me.Car("99")
+			if answer := car.GoTo("12"); answer.Code != delivery.CodeUnknown {
+				t.Errorf("the answer is %+v", answer)
+			}
+		})
+		w.start()
+		w.event(1, "idle", nil)
+		w.answer(w.receive(), twoCars)
+		w.answer(w.gets(object{"type": "command", "name": "car.go_to", "params": object{"car": "99", "place": "12"}}), object{"accepted": false, "code": "unknown"})
+		w.gets(object{"type": "done"})
+		w.ends()
 	})
 }
 
