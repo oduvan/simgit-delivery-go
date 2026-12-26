@@ -11,7 +11,13 @@ import delivery "github.com/oduvan/simgit-delivery-go"
 func main() {
 	delivery.On.Idle(func(event delivery.IdleEvent) {
 		car, _ := delivery.Me.Car(event.Car)
-		car.GoTo("12", delivery.Reason("the nearest storage"))
+		for _, order := range delivery.City.Orders() {
+			if order.CanBeTaken && order.Weight <= car.FreeCapacity {
+				storage, _ := order.NextStorage(car)
+				car.GoTo(storage.Place, delivery.Reason("order "+order.ID))
+				return
+			}
+		}
 	})
 	delivery.Run()
 }
@@ -20,11 +26,16 @@ func main() {
 Register your handlers in `main`, and call `delivery.Run()` as its last line. It hands the events to
 your handlers, one at a time, until the game ends the program. Your program gets only the events it
 has a handler for. Each event carries only its own data; read the rest when you need it, with `Me`,
-`City`, `City.Map()`, `Memory` and `Read(name, &value)`. A field that the game left out, such as the
+`City`, `City.Orders()`, `City.Businesses()`, `City.Map()`, `Memory` and `Read(name, &value)`. A field that the game left out, such as the
 place of a car that is on a road, has the empty value of its type. A car's commands are its methods,
 such as `car.GoTo(place)` and `car.Halt()`, and every command can take a `delivery.Reason("...")`,
 which the game shows in your history of decisions. `car.CanGoTo(place)` asks what a command would do,
 without sending it.
+
+`Me.Car(id)`, `City.Order(id)` and `City.Business(id)` find one thing by its id, and say whether it is there. Three
+helpers put together what you would read anyway: `car.Orders()` are the orders the car has taken, `car.HasAll(order)`
+says whether all their goods are on board, and `order.NextStorage(car)` is the nearest storage with something that is
+still missing.
 
 What you read stays the same while one handler runs, also after your own commands: the game applies
 commands at the next tick.
@@ -79,7 +90,7 @@ for tick := city.Tick(); ; {
 }
 ```
 
-`city.Me`, `city.Map()`, `city.Memory` and a car's commands have the names they have inside. Nothing
+`city.Me`, `city.Orders()`, `city.Map()`, `city.Memory` and a car's commands have the names they have inside. Nothing
 that is read is kept: every read asks the game. When the server is away for a moment, the library asks
 again for a minute, and a command is never done twice.
 
@@ -95,7 +106,7 @@ neither can happen, because there the game supplies the library.
   edit them by hand.
 - The rest is the core, written by hand: `delivery.go` is what a program uses, `socket.go` the
   connection to the game and the handing out of events, `failure.go` what is said about an error,
-  `outside.go` the way to the game over HTTPS. It
+  `outside.go` the way to the game over HTTPS, `orders.go` the helpers. It
   holds no name of an event or a command, so a new command in the game needs no change here.
 
 It needs Go 1.24 or newer, and nothing but Go's standard library.

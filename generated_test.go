@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -56,5 +57,24 @@ func TestTheGeneratedFilesAreAsTheGameMadeThem(t *testing.T) {
 	}
 	if found != 2 {
 		t.Errorf("there are %d generated files, and there should be 2", found)
+	}
+}
+
+// TestEveryHelperIsThere: the game names the helpers, and they are written by hand here.
+func TestEveryHelperIsThere(t *testing.T) {
+	things := map[string]reflect.Type{"Car": reflect.TypeFor[Car](), "Order": reflect.TypeFor[Order](), "MyCompany": reflect.TypeFor[MyCompany]()}
+	for _, helper := range helpers {
+		on, name, _ := strings.Cut(helper, ".")
+		thing, known := things[on]
+		if !known {
+			t.Errorf("%s is a helper of something that this test does not know", helper)
+			continue
+		}
+		if _, there := thing.MethodByName(name); !there {
+			t.Errorf("the helper %s is missing", helper)
+		}
+	}
+	if len(helpers) == 0 {
+		t.Error("the game names no helper")
 	}
 }
