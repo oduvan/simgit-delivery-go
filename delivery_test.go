@@ -361,13 +361,14 @@ func TestNothingIsKeptOutsideOfAHandler(t *testing.T) {
 	w.event(1, "idle", nil)
 	w.answer(w.gets(object{"type": "read"}), object{"value": object{"cash": 1}})
 	next := 2
-	for range 3 { // two reads of the goroutine, and the handler's own message
-		if m := w.receive(); m["type"] == "read" {
+	for range 4 { // in any order: two reads of the goroutine, the handler's own message, and its end
+		switch m := w.receive(); m["type"] {
+		case "read":
 			w.answer(m, object{"value": object{"cash": next}})
 			next++
-		} else {
+		case "done":
+		default:
 			w.answer(m, object{"value": object{}})
-			w.gets(object{"type": "done"})
 		}
 	}
 	if got := soon(t, both, "the goroutine reads nothing"); got != [2]int{2, 3} {

@@ -9,12 +9,13 @@ import (
 
 // A car at place 5 that has taken order 12 and has a part of it on board, and next to it a car on a road.
 var working = object{"value": object{"cars": []object{
-	{"id": "1", "place": "5", "orders": []string{"12", "9"}, "cargo": []object{{"order": "12", "item": "1", "weight": 30}, {"order": "12", "item": "2", "weight": 5}, {"order": "9", "item": "2", "weight": 80}}},
+	{"id": "1", "place": "5", "orders": []string{"12", "9", "10"}, "cargo": []object{{"order": "12", "item": "1", "weight": 30}, {"order": "12", "item": "2", "weight": 5}, {"order": "9", "item": "2", "weight": 80}}},
 	{"id": "2", "road": "3", "route": []string{"7", "8"}, "orders": []string{}, "cargo": []object{}},
 }}}
 
 func someOrders(more ...object) object {
 	return object{"value": append([]object{
+		{"id": "10", "shop": object{"id": "4", "place": "44"}, "items": []object{{"item": "1", "weight": 10}}, "weight": 10, "fee": 70, "taken_by": "1"},
 		{"id": "11", "shop": object{"id": "4", "place": "44"}, "items": []object{{"item": "2", "weight": 10}}, "weight": 10, "fee": 90, "can_be_taken": true},
 		{"id": "12", "shop": object{"id": "3", "place": "33"}, "items": []object{{"item": "1", "weight": 30}, {"item": "2", "weight": 20}, {"item": "3", "weight": 40}}, "weight": 90, "fee": 240, "taken_by": "1"},
 	}, more...)}
@@ -25,8 +26,8 @@ func TestOrdersAndTheirHelpers(t *testing.T) {
 		w.On.Idle(func(delivery.IdleEvent) {
 			car, _ := w.Me.Car("1")
 			mine := car.Orders()
-			// Order 9 ran out of time since the car was read.
-			if len(mine) != 1 || mine[0].ID != "12" || mine[0].Shop.Place != "33" || mine[0].Fee != 240 {
+			// They are in the order in which the car took them. Order 9 ran out of time since the car was read.
+			if len(mine) != 2 || mine[1].ID != "10" || mine[0].ID != "12" || mine[0].Shop.Place != "33" || mine[0].Fee != 240 {
 				t.Errorf("the orders of the car are %+v", mine)
 				return
 			}
