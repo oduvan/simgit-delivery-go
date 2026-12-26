@@ -91,6 +91,9 @@ for tick := city.Tick(); ; {
 }
 ```
 
+With `city.OwnChanges(tick)` it gets only the events that your company alone is told of, and waits for the next of them. A program that
+has no interest in the orders of others reads much less this way.
+
 `city.Me`, `city.Orders()`, `city.Map()`, `city.Memory` and a car's commands have the names they have inside. Nothing
 that is read is kept: every read asks the game. When the server is away for a moment, the library asks
 again for a minute, and a command is never done twice.

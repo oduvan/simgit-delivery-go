@@ -288,7 +288,7 @@ func TestTheNamesAreTheSameAsInside(t *testing.T) {
 func TestWhatChanged(t *testing.T) {
 	a, city := connected(t)
 	a.will(ok(`{"newest":12,"ticks":[{"tick":11,"events":[{"name":"idle","car":"1","why":"arrived"}],"positions":[]},{"tick":12,"events":[{"name":"fuel_below","car":"2"}],"positions":[]}]}`),
-		ok(`{"newest":12,"ticks":[]}`))
+		ok(`{"newest":12,"ticks":[]}`), ok(`{"newest":900,"ticks":[]}`))
 	changed := city.Changes(10)
 	if want := []delivery.Event{{Name: "idle", Car: "1", Why: "arrived"}, {Name: "fuel_below", Car: "2"}}; changed.Tick != 12 || !reflect.DeepEqual(changed.Events, want) || len(changed.Ticks) != 2 {
 		t.Errorf("it changed %+v", changed)
@@ -296,7 +296,10 @@ func TestWhatChanged(t *testing.T) {
 	if changed := city.Changes(changed.Tick); changed.Tick != 12 || len(changed.Events) != 0 {
 		t.Errorf("it changed %+v", changed)
 	}
-	if got := a.lines(); !slices.Equal(got, []string{"GET /api/cities/3/changes?since=10", "GET /api/cities/3/changes?since=12"}) {
+	if changed := city.OwnChanges(changed.Tick); changed.Tick != 900 || len(changed.Events) != 0 {
+		t.Errorf("for the own company it changed %+v", changed)
+	}
+	if got := a.lines(); !slices.Equal(got, []string{"GET /api/cities/3/changes?since=10", "GET /api/cities/3/changes?since=12", "GET /api/cities/3/changes?since=12&own=true"}) {
 		t.Errorf("it asked %v", got)
 	}
 }

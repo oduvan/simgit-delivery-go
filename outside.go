@@ -120,9 +120,15 @@ func outsideWith(city string, p patience) (*OutsideCity, error) {
 
 // Changes says what changed after a tick. When nothing did, the game waits up to 20 seconds for the next
 // tick. One answer has at most 100 ticks.
-func (c *OutsideCity) Changes(since int) Changed {
+func (c *OutsideCity) Changes(since int) Changed { return c.changes(since, "") }
+
+// OwnChanges says only which events your company alone was told of after a tick. When there is none, the game waits up to
+// 20 seconds for the next one. One answer looks through up to 1000 ticks.
+func (c *OutsideCity) OwnChanges(since int) Changed { return c.changes(since, "&own=true") }
+
+func (c *OutsideCity) changes(since int, more string) Changed {
 	var got Changes
-	c.way.server.ask(http.MethodGet, c.way.path+"/changes?since="+strconv.Itoa(since), nil, &got)
+	c.way.server.ask(http.MethodGet, c.way.path+"/changes?since="+strconv.Itoa(since)+more, nil, &got)
 	changed := Changed{Tick: got.Newest, Ticks: got.Ticks}
 	for _, tick := range got.Ticks {
 		changed.Events = append(changed.Events, tick.Events...)
