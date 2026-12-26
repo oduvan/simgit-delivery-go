@@ -77,7 +77,7 @@ type Changed struct {
 //		tick = changed.Tick
 //	}
 //
-// It finds a city by its id or by its name, and checks that the key is good for it. With an empty name it is
+// It finds a city by its id or by its name, and checks that the player has a company there. With an empty name it is
 // the city in DELIVERY_CITY, or the one that "delivery use" chose.
 //
 // The key and the server are those of the CLI: what "delivery login" stored, or DELIVERY_KEY and
@@ -109,8 +109,8 @@ func outsideWith(city string, p patience) (*OutsideCity, error) {
 		}
 	}
 	way := &outside{server: s, path: "/api/cities/" + city}
-	// The first question goes out once. When the server is not there, the player wants to know it now.
-	if err := s.once(http.MethodGet, way.path+"/data/city", nil, "", new(json.RawMessage)); err != nil {
+	// Anybody may look at a city, and only a company can play. This question goes out once: when the server is not there, the player wants to know it now.
+	if err := s.once(http.MethodGet, way.path+"/data/me", nil, "", new(json.RawMessage)); err != nil {
 		return nil, plain(err)
 	}
 	return &OutsideCity{TheCity: TheCity{way}, OutsideCalls: OutsideCalls{way}, Me: MyCompany{way}, Memory: CompanyMemory{way}, way: way}, nil

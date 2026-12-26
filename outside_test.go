@@ -149,7 +149,7 @@ func TestACityByItsIdAndByItsName(t *testing.T) {
 	if city, err := delivery.Outside("3"); err != nil || city == nil {
 		t.Fatal(err)
 	}
-	if got := a.came(); len(got) != 1 || got[0].line != "GET /api/cities/3/data/city" || got[0].key != "Bearer "+key {
+	if got := a.came(); len(got) != 1 || got[0].line != "GET /api/cities/3/data/me" || got[0].key != "Bearer "+key {
 		t.Errorf("it asked %+v", got)
 	}
 	cities := ok(`[{"city":"3","name":"My Test Town"},{"city":"4","name":"Riverton"},{"city":"5","name":"riverton!"}]`)
@@ -157,7 +157,7 @@ func TestACityByItsIdAndByItsName(t *testing.T) {
 	if _, err := delivery.Outside("my-test-town"); err != nil {
 		t.Error(err)
 	}
-	if got := a.lines(); !slices.Equal(got, []string{"GET /api/cities", "GET /api/cities/3/data/city"}) {
+	if got := a.lines(); !slices.Equal(got, []string{"GET /api/cities", "GET /api/cities/3/data/me"}) {
 		t.Errorf("it asked %v", got)
 	}
 	fails(t, `you have 2 cities with the name "Riverton". Say which one with its id: 4 or 5`, "Riverton")
