@@ -41,7 +41,20 @@ the first one has its answer. A panic in a goroutine of your own ends the whole 
 Go. The game starts it again.
 
 On the game's server your program runs in a code container, and the game supplies this library
-itself. You add it to your `go.mod` so that your editor knows the names.
+itself. You add it to your `go.mod` so that your editor knows the names, and for a program that runs outside of
+the game.
+
+## Installing and updating
+
+In your repository, next to `go.mod`:
+
+```sh
+go get github.com/oduvan/simgit-delivery-go@latest
+```
+
+**The same line brings an old library up to date.** The tag of a release, such as `v0.3.0`, begins with the version of
+the player API that it was made for. When your library has become too old for the game, the game says so by
+itself: a call of a program outside gets a `*delivery.Error` with the code `tool_too_old`.
 
 ## A program outside of the game
 
