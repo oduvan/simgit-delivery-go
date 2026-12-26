@@ -1,0 +1,46 @@
+# The tests of the library, on every push and pull request.
+#
+# They run on GitHub's own machines, not on the owner's: this repository is public, so code
+# from anyone's pull request must never run on the owner's machine.
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: The tests of the library
+    runs-on: ${{ matrix.system }}
+    strategy:
+      matrix:
+        system: [ubuntu-latest, macos-latest, windows-latest]
+        # The oldest Go the library supports, and the one the game pins.
+        go: ["1.24", "1.27.4"]
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run the tests
+        run: go test -race ./...
+
+  format:
+    name: The format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check the format and the common mistakes
+        run: |
+          test -z "$(gofmt -l . | tee /dev/stderr)"
+          go vet ./...
