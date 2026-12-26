@@ -117,7 +117,8 @@ type program struct {
 	// handling is the number of the goroutine that runs a handler now, or 0. What it reads is kept. Any
 	// other goroutine reads the city as it is now: nothing would ever say that its data is old.
 	handling atomic.Int64
-	kept     kept // only the goroutine with that number touches it, and run between two handlers
+	kept     kept   // only the goroutine with that number touches it, and run between two handlers
+	event    *int64 // the number of its event, in the same way
 
 	mu       sync.Mutex
 	handlers map[wanted]func(json.RawMessage) error
@@ -318,7 +319,7 @@ func (p *program) read(name string, into any) {
 }
 
 func (p *program) operate(name string, params map[string]any, into any) {
-	got := p.ask(deliveryapi.SocketMessage{Type: "operation", Name: &name, Params: written(params)})
+	got := p.ask(deliveryapi.SocketMessage{Type: "operation", Name: &name, Params: written(params), Number: p.answering()})
 	if into == nil {
 		return
 	}
@@ -327,8 +328,17 @@ func (p *program) operate(name string, params map[string]any, into any) {
 	}
 }
 
+// answering is the number of the event whose handler asks now, for the history of decisions. Any other goroutine
+// answers no event.
+func (p *program) answering() *int64 {
+	if p.handling.Load() != goroutine() {
+		return nil
+	}
+	return p.event
+}
+
 func (p *program) command(name string, params map[string]any) Answer {
-	m := deliveryapi.SocketMessage{Type: "command", Name: &name, Params: written(params)}
+	m := deliveryapi.SocketMessage{Type: "command", Name: &name, Params: written(params), Number: p.answering()}
 	if file, line := caller(); file != "" {
 		m.File, m.Line = &file, &line
 	}
@@ -406,7 +416,7 @@ func (p *program) handle(m message) bool {
 	h, there := p.handlers[wanted{named.Name, named.Limit}]
 	p.mu.Unlock()
 	if there {
-		p.kept = kept{}
+		p.kept, p.event = kept{}, m.Number
 		done := make(chan struct{})
 		go func() {
 			defer close(done)

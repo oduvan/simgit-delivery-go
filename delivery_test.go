@@ -488,6 +488,50 @@ func TestACommandCarriesItsReasonItsFileAndItsLine(t *testing.T) {
 	})
 }
 
+// TestWhatAnswersAnEvent: everything a handler sends names the event it was called for. What another goroutine sends,
+// also while a handler works, and what main sends before Run, names none.
+func TestWhatAnswersAnEvent(t *testing.T) {
+	w := newWorld(t, "unix")
+	w.On.Idle(func(delivery.IdleEvent) {
+		w.Memory.Set("plan", "north")
+		car, _ := w.Me.Car("1")
+		car.Halt()
+		beside := make(chan struct{})
+		go func() { defer close(beside); w.Log("from a goroutine") }()
+		<-beside
+	})
+	go func() {
+		defer close(w.done)
+		w.Log("from main")
+		w.Run()
+	}()
+	w.accept()
+	sent := func(name string, number any) {
+		t.Helper()
+		m := w.receive()
+		if m["name"] != name || m["number"] != number {
+			t.Errorf("it sends %v, and not %s for the event %v", m, name, number)
+		}
+		switch m["type"] {
+		case "read":
+			w.answer(m, twoCars)
+		case "command":
+			w.answer(m, object{"accepted": true, "command_id": "1"})
+		default:
+			w.answer(m, object{"value": object{}})
+		}
+	}
+	sent("log", nil)
+	w.gets(object{"type": "ready"})
+	w.event(8, "idle", nil)
+	sent("memory_write", 8.0)
+	sent("me", nil) // a read decides nothing
+	sent("car.halt", 8.0)
+	sent("log", nil)
+	w.gets(object{"type": "done", "number": 8})
+	w.ends()
+}
+
 // TestACarThatIsNotThere: who does not ask whether there is one gets the answer of the game, and no crash.
 func TestACarThatIsNotThere(t *testing.T) {
 	both(t, func(t *testing.T, w *world) {
