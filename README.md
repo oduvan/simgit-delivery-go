@@ -70,6 +70,11 @@ for tick := city.Tick(); ; {
 that is read is kept: every read asks the game. When the server is away for a moment, the library asks
 again for a minute, and a command is never done twice.
 
+The game changes, and a library that was installed long ago may no longer fit. The game says so by itself:
+your program gets a `*delivery.Error` with the code `delivery.CodeToolTooOld`, whose sentence says how to
+update. `delivery.CodeToolTooNew` means the opposite: the library is newer than the game. Inside the game
+neither can happen, because there the game supplies the library.
+
 ## How it is made
 
 - `api.go` and `internal/deliveryapi/api.go` hold every name and shape of the player API. They are

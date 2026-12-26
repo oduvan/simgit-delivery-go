@@ -22,6 +22,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode"
+
+	"github.com/oduvan/simgit-delivery-go/internal/deliveryapi"
 )
 
 const (
@@ -344,6 +346,8 @@ func (s *server) once(method, path string, body []byte, sender string, into any)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "delivery-go")
+	// The game reads from it whether this library and it still fit together.
+	req.Header.Set("Delivery-Tool", fmt.Sprintf("go %d %d", deliveryapi.APIVersion, deliveryapi.APIOldest))
 	if s.key != "" {
 		req.Header.Set("Authorization", "Bearer "+s.key)
 	}

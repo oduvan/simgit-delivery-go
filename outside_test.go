@@ -17,14 +17,15 @@ import (
 	"time"
 
 	delivery "github.com/oduvan/simgit-delivery-go"
+	"github.com/oduvan/simgit-delivery-go/internal/deliveryapi"
 )
 
 const key = "dlv_a-key-that-nobody-may-see"
 
 // asked is one request that came.
 type asked struct {
-	line, key, sender, from string
-	body                    string
+	line, key, sender, tool, from string
+	body                          string
 }
 
 // answers is a made-up server over HTTP: it gives its answers in order, and keeps every request.
@@ -40,7 +41,7 @@ func newAnswers(t *testing.T) *answers {
 	a.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		a.mu.Lock()
-		a.asked = append(a.asked, asked{r.Method + " " + r.URL.RequestURI(), r.Header.Get("Authorization"), r.Header.Get("Delivery-Sender-Id"), r.RemoteAddr, string(body)})
+		a.asked = append(a.asked, asked{r.Method + " " + r.URL.RequestURI(), r.Header.Get("Authorization"), r.Header.Get("Delivery-Sender-Id"), r.Header.Get("Delivery-Tool"), r.RemoteAddr, string(body)})
 		do := says(500, `{"error":"nobody expected this request"}`)
 		if len(a.next) > 0 {
 			do, a.next = a.next[0], a.next[1:]
@@ -311,6 +312,34 @@ func TestTheGameSaysNo(t *testing.T) {
 	wrong(t, delivery.Try(func() { city.Tick() }), "cannot be read")
 	if n := len(a.came()); n != 4 {
 		t.Errorf("%d requests went out", n)
+	}
+}
+
+// TestALibraryThatDoesNotFit: the library says who it is with every request, and tells what the game says
+// about it at once.
+func TestALibraryThatDoesNotFit(t *testing.T) {
+	a, city := connected(t)
+	for _, code := range []string{"tool_too_old", "tool_too_new"} {
+		no := says(400, `{"error":"update the library","code":"`+code+`"}`)
+		a.will(no, no, no)
+		_, err := delivery.OutsideQuick("3", time.Minute)
+		if e := wrong(t, err, "update the library"); e.Code != code {
+			t.Errorf("at the start the code is %q, and %q was said", e.Code, code)
+		}
+		for _, do := range []func(){func() { city.RestartCode() }, func() { city.Tick() }} {
+			if e := wrong(t, delivery.Try(do), "update the library"); e.Code != code {
+				t.Errorf("the code is %q, and %q was said", e.Code, code)
+			}
+		}
+		came := a.came()
+		if len(came) != 3 {
+			t.Errorf("%d requests went out", len(came))
+		}
+		for _, one := range came {
+			if want := fmt.Sprintf("go %d %d", deliveryapi.APIVersion, deliveryapi.APIOldest); one.tool != want {
+				t.Errorf("%s says %q, not %q", one.line, one.tool, want)
+			}
+		}
 	}
 }
 
