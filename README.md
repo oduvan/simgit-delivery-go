@@ -23,19 +23,19 @@ func main() {
 }
 ```
 
-Register your handlers in `main`, and call `delivery.Run()` as its last line. It hands the events to
-your handlers, one at a time, until the game ends the program. Your program gets only the events it
-has a handler for. Each event carries only its own data; read the rest when you need it, with `Me`,
-`City`, `City.Orders()`, `City.Businesses()`, `Markets.Cars()`, `City.Map()`, `Memory` and `Read(name, &value)`.
-A field that the game left out, such as the place of a car that is on a road, has the empty value of its type. A car's
-commands are its methods, such as `car.GoTo(place)` and `car.Halt()`, and those of the company are methods of `Me`,
-such as `Me.Bid(offer, amount)`. Every command can take a `delivery.Reason("...")`, which the game shows in your history
-of decisions. `car.CanGoTo(place)` asks what a command would do, without sending it.
+Register your handlers in `main`, and call `delivery.Run()` as its last line. It hands the events to your handlers,
+one at a time, until the game ends the program. Your program gets only the events it has a handler for. Each event
+carries only its own data; read the rest when you need it, with `Me`, `City`, `City.Orders()`, `City.Businesses()`,
+`Markets.Cars()`, `City.Map()`, `Memory` and `Read(name, &value)`. A field that the game left out, such as the place
+of a car that is on a road, has the empty value of its type. A car's commands are its methods, such as
+`car.GoTo(place)` and `car.Halt()`, those of a driver are its own too: `driver.Assign(car.ID)`, and those of the
+company are methods of `Me`, such as `Me.Bid(offer, amount)`. Every command can take a `delivery.Reason("...")`, which
+the game shows in your history of decisions. `car.CanGoTo(place)` asks what a command would do, without sending it.
 
-`Me.Car(id)`, `City.Order(id)` and `City.Business(id)` find one thing by its id, and say whether it is there. Three
-helpers put together what you would read anyway: `car.Orders()` are the orders the car has taken, `car.HasAll(order)`
-says whether all their goods are on board, and `order.NextStorage(car)` is the nearest storage with something that is
-still missing.
+`Me.Car(id)`, `Me.Driver(id)`, `City.Order(id)` and `City.Business(id)` find one thing by its id, and say whether it
+is there. Three helpers put together what you would read anyway: `car.Orders()` are the orders the car has taken,
+`car.HasAll(order)` says whether all their goods are on board, and `order.NextStorage(car)` is the nearest storage
+with something that is still missing.
 
 What you read stays the same while one handler runs, also after your own commands: the game applies
 commands at the next tick.

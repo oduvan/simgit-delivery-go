@@ -488,6 +488,38 @@ func TestACommandCarriesItsReasonItsFileAndItsLine(t *testing.T) {
 	})
 }
 
+func TestDrivers(t *testing.T) {
+	both(t, func(t *testing.T, w *world) {
+		w.On.Idle(func(delivery.IdleEvent) {
+			var spare delivery.Driver
+			for _, one := range w.Me.Drivers() {
+				if one.Car == "" {
+					spare = one
+				}
+			}
+			if spare.Name != "Milan" || spare.CanAssign("2").SpeedNow != 12 {
+				t.Errorf("the spare driver is %+v", spare)
+			}
+			spare.Assign("2", delivery.Reason("faster"))
+			if old, there := w.Me.Driver("1"); !there || old.Salary != 10 || old.Dismiss().Code != delivery.CodeStarting {
+				t.Errorf("the old driver is %+v, %v", old, there)
+			}
+			if _, there := w.Me.Driver("3"); there {
+				t.Error("there is a driver 3")
+			}
+		})
+		w.start()
+		w.event(1, "idle", nil)
+		w.answer(w.receive(), object{"value": object{"drivers": []object{{"id": "1", "name": "Ana", "car": "2", "starting": true, "salary": 10}, {"id": "7", "name": "Milan", "salary": 14}}}})
+		w.answer(w.gets(object{"name": "can", "params": object{"command": object{"name": "driver.assign", "params": object{"driver": "7", "car": "2"}}}}),
+			object{"value": object{"tick": 9, "accepted": true, "speed_now": 12}})
+		w.answer(w.gets(object{"type": "command", "name": "driver.assign", "params": object{"driver": "7", "car": "2", "reason": "faster"}}), object{"accepted": true, "command_id": "1"})
+		w.answer(w.gets(object{"type": "command", "name": "driver.dismiss", "params": object{"driver": "1"}}), object{"accepted": false, "code": "starting"})
+		w.gets(object{"type": "done"})
+		w.ends()
+	})
+}
+
 // TestWhatAnswersAnEvent: everything a handler sends names the event it was called for. What another goroutine sends,
 // also while a handler works, and what main sends before Run, names none.
 func TestWhatAnswersAnEvent(t *testing.T) {
