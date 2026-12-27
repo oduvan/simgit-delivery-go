@@ -10,7 +10,7 @@
 //	}
 //
 // The program gets only the events that it has a handler for, one at a time. An event carries only its
-// own data. The rest is read when it is needed, with Me, City, Memory and Read. What a handler reads
+// own data. The rest is read when it is needed, with Me, City, Markets, Memory and Read. What a handler reads
 // stays the same until the handler ends, also after its own commands: the game applies commands at the
 // next tick.
 //
@@ -39,6 +39,8 @@ var (
 	Me = MyCompany{inside}
 	// City is the city that the company is in.
 	City = TheCity{inside}
+	// Markets are the markets of the city: what is on offer on each of them.
+	Markets = TheMarkets{inside}
 	// On takes the handlers: On.Idle(func(event delivery.IdleEvent) { ... }).
 	On = Handlers{inside}
 	// Memory is the memory of the company. It lasts when the program starts again.

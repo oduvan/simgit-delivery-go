@@ -26,11 +26,11 @@ func main() {
 Register your handlers in `main`, and call `delivery.Run()` as its last line. It hands the events to
 your handlers, one at a time, until the game ends the program. Your program gets only the events it
 has a handler for. Each event carries only its own data; read the rest when you need it, with `Me`,
-`City`, `City.Orders()`, `City.Businesses()`, `City.Map()`, `Memory` and `Read(name, &value)`. A field that the game left out, such as the
-place of a car that is on a road, has the empty value of its type. A car's commands are its methods,
-such as `car.GoTo(place)` and `car.Halt()`, and every command can take a `delivery.Reason("...")`,
-which the game shows in your history of decisions. `car.CanGoTo(place)` asks what a command would do,
-without sending it.
+`City`, `City.Orders()`, `City.Businesses()`, `Markets.Cars()`, `City.Map()`, `Memory` and `Read(name, &value)`.
+A field that the game left out, such as the place of a car that is on a road, has the empty value of its type. A car's
+commands are its methods, such as `car.GoTo(place)` and `car.Halt()`, and those of the company are methods of `Me`,
+such as `Me.Bid(offer, amount)`. Every command can take a `delivery.Reason("...")`, which the game shows in your history
+of decisions. `car.CanGoTo(place)` asks what a command would do, without sending it.
 
 `Me.Car(id)`, `City.Order(id)` and `City.Business(id)` find one thing by its id, and say whether it is there. Three
 helpers put together what you would read anyway: `car.Orders()` are the orders the car has taken, `car.HasAll(order)`
@@ -94,7 +94,7 @@ for tick := city.Tick(); ; {
 With `city.OwnChanges(tick)` it gets only the events that your company alone is told of, and waits for the next of them. A program that
 has no interest in the orders of others reads much less this way.
 
-`city.Me`, `city.Orders()`, `city.Map()`, `city.Memory` and a car's commands have the names they have inside. Nothing
+`city.Me`, `city.Orders()`, `city.Markets`, `city.Map()`, `city.Memory` and a car's commands have the names they have inside. Nothing
 that is read is kept: every read asks the game. When the server is away for a moment, the library asks
 again for a minute, and a command is never done twice.
 

@@ -222,6 +222,32 @@ func TestTheKeyGoesOnlyWhereItMay(t *testing.T) {
 	}
 }
 
+func TestTheMarketsAndTheCommandsOfTheCompany(t *testing.T) {
+	a, city := connected(t)
+	a.will(ok(`[{"id":"7","kind":"van","lowest_bid":12000}]`), ok("[]"), ok(`{"accepted":true,"price":12000}`), ok(`{"accepted":true,"command_id":"5"}`),
+		ok(`[{"id":"1","interest":100}]`))
+	offer, there := city.Markets.CarOffer("7")
+	if !there || offer.Kind != "van" || offer.LowestBid != 12000 {
+		t.Errorf("the offer is %+v", offer)
+	}
+	if _, there := city.Markets.CarOffer("7"); there {
+		t.Error("the offer is there after it was sold")
+	}
+	if can := city.Me.CanBid(offer.ID, offer.LowestBid); !can.Accepted || can.Price != 12000 {
+		t.Errorf("it can %+v", can)
+	}
+	if answer := city.Me.Bid(offer.ID, 12000, delivery.Reason("a cheap one")); answer != (delivery.Answer{Accepted: true, CommandID: "5"}) {
+		t.Errorf("the answer is %+v", answer)
+	}
+	if all := city.Markets.Loans(); len(all) != 1 || all[0].Interest != 100 {
+		t.Errorf("the market of loans has %+v", all)
+	}
+	got := a.came()
+	if last := got[len(got)-2]; !strings.Contains(last.body, `"name":"bid"`) || !strings.Contains(last.body, `"amount":12000`) || !strings.Contains(last.body, `"reason":"a cheap one"`) {
+		t.Errorf("the game was sent %+v", last)
+	}
+}
+
 func TestTheNamesAreTheSameAsInside(t *testing.T) {
 	a, city := connected(t)
 	me := ok(`{"company":"1","cash":500,"cars":[{"id":"1","place":"4"},{"id":"2","road":"r1"}]}`)

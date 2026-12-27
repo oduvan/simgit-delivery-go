@@ -51,6 +51,8 @@ type OutsideCity struct {
 	OutsideCalls
 	// Me is the company that the player has in this city.
 	Me MyCompany
+	// Markets are the markets of the city.
+	Markets TheMarkets
 	// Memory is the memory of the company, which its uploaded programs use too.
 	Memory CompanyMemory
 
@@ -115,7 +117,7 @@ func outsideWith(city string, p patience) (*OutsideCity, error) {
 	if err := s.once(http.MethodGet, way.path+"/data/me", nil, "", new(json.RawMessage), false); err != nil {
 		return nil, plain(err)
 	}
-	return &OutsideCity{TheCity: TheCity{way}, OutsideCalls: OutsideCalls{way}, Me: MyCompany{way}, Memory: CompanyMemory{way}, way: way}, nil
+	return &OutsideCity{TheCity: TheCity{way}, OutsideCalls: OutsideCalls{way}, Me: MyCompany{way}, Markets: TheMarkets{way}, Memory: CompanyMemory{way}, way: way}, nil
 }
 
 // Changes says what changed after a tick. When nothing did, the game waits up to 20 seconds for the next
