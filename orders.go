@@ -49,5 +49,5 @@ func (o Order) NextStorage(car Car) (Business, bool) {
 	if from == "" && len(car.Route) > 0 {
 		from = car.Route[0] // it is on a road, and this is where it can turn off
 	}
-	return TheCity{o.game}.Nearest(from, "storage", Items(items)), true
+	return Business{TheCity{o.game}.Nearest(from, "storage", Items(items)), o.game}, true
 }
