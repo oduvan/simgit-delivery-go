@@ -123,6 +123,8 @@ type program struct {
 	mu       sync.Mutex
 	handlers map[wanted]func(json.RawMessage) error
 	order    []wanted // as the program named them
+	actions  map[string]action
+	declared []string // the names of the actions, as the program declared them
 	running  bool     // Run was called
 
 	// What came and was not taken yet. The goroutine that hands out the events and one that asks may wait
@@ -391,6 +393,15 @@ func (p *program) run() {
 		panic(&Error{Text: "delivery.Run was called a second time. It is the last line of main"})
 	}
 	p.connect()
+	p.mu.Lock()
+	var said []map[string]any
+	for _, name := range p.declared {
+		said = append(said, p.actions[name].said)
+	}
+	p.mu.Unlock()
+	for _, one := range said {
+		p.operate(deliveryapi.OperationDeclareAction, one, nil)
+	}
 	id := theReady
 	if p.line.send(deliveryapi.SocketMessage{Type: "ready", ID: &id, Events: events}) {
 		for {
@@ -408,12 +419,16 @@ func (p *program) run() {
 // program.
 func (p *program) handle(m message) bool {
 	var named struct {
-		Name  string `json:"name"`
-		Limit int64  `json:"x"`
+		Name   string `json:"name"`
+		Limit  int64  `json:"x"`
+		Action string `json:"action"`
 	}
 	_ = json.Unmarshal(m.Event, &named) // without a name there is no handler
 	p.mu.Lock()
 	h, there := p.handlers[wanted{named.Name, named.Limit}]
+	if a, declared := p.actions[named.Action]; declared && named.Name == deliveryapi.EventActionCalled {
+		h, there = func(event json.RawMessage) error { p.call(a, named.Action, event); return nil }, true
+	}
 	p.mu.Unlock()
 	if there {
 		p.kept, p.event = kept{}, m.Number

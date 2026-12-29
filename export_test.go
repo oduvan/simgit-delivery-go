@@ -1,8 +1,11 @@
 package delivery
 
 import (
+	"fmt"
 	"io"
 	"time"
+
+	"github.com/oduvan/simgit-delivery-go/internal/deliveryapi"
 )
 
 // Inside is a program of its own for a test, with what a player uses.
@@ -20,7 +23,13 @@ func NewInside(address string, errors io.Writer, exit func(status int)) *Inside 
 	return &Inside{Me: MyCompany{p}, City: TheCity{p}, On: Handlers{p}, Memory: CompanyMemory{p}, p: p}
 }
 
-func (i *Inside) Run()                       { i.p.run() }
+func (i *Inside) Run() { i.p.run() }
+func (i *Inside) Publish(name string, value any) {
+	i.p.operate(deliveryapi.OperationPublish, map[string]any{"name": name, "value": fmt.Sprint(value)}, nil)
+}
+func (i *Inside) Action(name, text string, do func(Given) any, parameters ...Parameter) {
+	i.p.declare(name, text, do, parameters)
+}
 func (i *Inside) Log(values ...any)          { logTo(i.p, values) }
 func (i *Inside) Cities() []CityEntry        { return citiesOf(i.p) }
 func (i *Inside) Read(name string, into any) { i.p.read(name, into) }

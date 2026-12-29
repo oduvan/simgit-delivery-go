@@ -120,3 +120,20 @@ It needs Go 1.24 or newer, and nothing but Go's standard library.
 ```sh
 go test -race ./...
 ```
+
+## Actions
+
+A function can be an **action**. You, the CLI and an AI assistant can call it while the program
+runs. What it returns is the answer. Declare the actions before `delivery.Run`.
+
+```go
+delivery.Action("set_highest_bid", "The most this company bids for a car", func(given delivery.Given) any {
+	amount := given.Number("amount")
+	delivery.Memory.Set("highest_bid", amount)
+	delivery.Publish("highest bid", amount)
+	return fmt.Sprint("highest bid is now ", amount)
+}, delivery.Number("amount").Lowest(0).Highest(20000))
+```
+
+A parameter is a `Number`, a `Text`, a `Switch` or a `Choice`. `Publish` shows a value next to the
+actions.
